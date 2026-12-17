@@ -11,8 +11,8 @@ authors = [
 requires-python = ">=3.10,<4"
 dependencies = [
     "haystack-ai>=2.0.0,<4.0.0",
-    "opendma-api>=0.8.0",
-    "opendma-remote>=0.8.0",
+    "opendma-api>=0.9.0.dev3",
+    "opendma-remote>=0.9.0.dev0",
     "pydantic>=2",
 ]
 keywords = ["haystack", "opendma", "ecm", "document-loaders", "retrievers", "tools", "agents"]
@@ -43,6 +43,10 @@ examples = [
 [build-system]
 requires = ["uv_build>=0.11.26,<0.12.0"]
 build-backend = "uv_build"
+
+[tool.uv.sources]
+opendma-api = { path = "../opendma-python-api", editable = true }
+opendma-remote = { path = "../opendma-python-remote", editable = true }
 
 [tool.ruff]
 line-length = 100

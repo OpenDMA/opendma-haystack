@@ -7,10 +7,10 @@ resolution-markers = [
     "python_full_version >= '3.15' and sys_platform == 'emscripten'",
     "python_full_version >= '3.15' and sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32'",
     "python_full_version == '3.14.*' and sys_platform == 'darwin'",
-    "python_full_version >= '3.12' and python_full_version < '3.14' and sys_platform == 'darwin'",
     "python_full_version == '3.14.*' and sys_platform == 'win32'",
     "python_full_version == '3.14.*' and sys_platform == 'emscripten'",
     "python_full_version == '3.14.*' and sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32'",
+    "python_full_version >= '3.12' and python_full_version < '3.14' and sys_platform == 'darwin'",
     "python_full_version >= '3.12' and python_full_version < '3.14' and sys_platform == 'win32'",
     "python_full_version >= '3.12' and python_full_version < '3.14' and sys_platform == 'emscripten'",
     "python_full_version >= '3.12' and python_full_version < '3.14' and sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32'",
@@ -1626,10 +1626,10 @@ resolution-markers = [
     "python_full_version >= '3.15' and sys_platform == 'emscripten'",
     "python_full_version >= '3.15' and sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32'",
     "python_full_version == '3.14.*' and sys_platform == 'darwin'",
-    "python_full_version >= '3.12' and python_full_version < '3.14' and sys_platform == 'darwin'",
     "python_full_version == '3.14.*' and sys_platform == 'win32'",
     "python_full_version == '3.14.*' and sys_platform == 'emscripten'",
     "python_full_version == '3.14.*' and sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32'",
+    "python_full_version >= '3.12' and python_full_version < '3.14' and sys_platform == 'darwin'",
     "python_full_version >= '3.12' and python_full_version < '3.14' and sys_platform == 'win32'",
     "python_full_version >= '3.12' and python_full_version < '3.14' and sys_platform == 'emscripten'",
     "python_full_version >= '3.12' and python_full_version < '3.14' and sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32'",
@@ -1804,10 +1804,10 @@ resolution-markers = [
     "python_full_version >= '3.15' and sys_platform == 'emscripten'",
     "python_full_version >= '3.15' and sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32'",
     "python_full_version == '3.14.*' and sys_platform == 'darwin'",
-    "python_full_version >= '3.12' and python_full_version < '3.14' and sys_platform == 'darwin'",
     "python_full_version == '3.14.*' and sys_platform == 'win32'",
     "python_full_version == '3.14.*' and sys_platform == 'emscripten'",
     "python_full_version == '3.14.*' and sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32'",
+    "python_full_version >= '3.12' and python_full_version < '3.14' and sys_platform == 'darwin'",
     "python_full_version >= '3.12' and python_full_version < '3.14' and sys_platform == 'win32'",
     "python_full_version >= '3.12' and python_full_version < '3.14' and sys_platform == 'emscripten'",
     "python_full_version >= '3.12' and python_full_version < '3.14' and sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32'",
@@ -2066,12 +2066,8 @@ wheels = [
 
 [[package]]
 name = "opendma-api"
-version = "0.8.0"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/93/cf/2986d00a3e30e155a6b06494696157bb224fbbf89a7d319e1052aa784eab/opendma_api-0.8.0.tar.gz", hash = "sha256:2808cd32ab655ae08b394464334fb5e4e970cc87b725776d1d4d130016d29348", size = 30273, upload-time = "2026-01-17T21:12:38.76Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/6c/30/b453f545449e868a19baada3bcbd194db754e1bb46570ead6491fd34d56e/opendma_api-0.8.0-py3-none-any.whl", hash = "sha256:5d7acedaf067669cb8bd7c51c01c711d17ecb6cae6f67b51c94aeb1f90d82ee8", size = 30645, upload-time = "2026-01-17T21:12:37.008Z" },
-]
+version = "0.9.0.dev3"
+source = { editable = "../opendma-python-api" }
 
 [[package]]
 name = "opendma-haystack"
@@ -2103,8 +2099,8 @@ dev = [
 requires-dist = [
     { name = "docling-haystack", marker = "extra == 'examples'", specifier = ">=1.0.0" },
     { name = "haystack-ai", specifier = ">=2.0.0,<4.0.0" },
-    { name = "opendma-api", specifier = ">=0.8.0" },
-    { name = "opendma-remote", specifier = ">=0.8.0" },
+    { name = "opendma-api", editable = "../opendma-python-api" },
+    { name = "opendma-remote", editable = "../opendma-python-remote" },
     { name = "pydantic", specifier = ">=2" },
     { name = "pypdf", marker = "extra == 'examples'", specifier = ">=4" },
     { name = "trafilatura", marker = "extra == 'examples'", specifier = ">=1.8" },
@@ -2121,17 +2117,21 @@ dev = [
 
 [[package]]
 name = "opendma-remote"
-version = "0.8.0"
-source = { registry = "https://pypi.org/simple" }
+version = "0.9.0.dev0"
+source = { editable = "../opendma-python-remote" }
 dependencies = [
     { name = "opendma-api" },
     { name = "pydantic" },
     { name = "python-dateutil" },
     { name = "requests" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/c0/d2/6786b209084785afa22e10e5503c2c9b5ff25c9e8d1a491f74ef11736103/opendma_remote-0.8.0.tar.gz", hash = "sha256:351008a5439792d43a18c37a6b5234fb363a2f80752970d81b8b4bf6567bf0ed", size = 11495, upload-time = "2026-01-17T21:20:21.318Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/68/41/e3b85bc9ff532d922ce88ca1089fee611944f8694b8900a741d0d9eebf2b/opendma_remote-0.8.0-py3-none-any.whl", hash = "sha256:4a19deeb744636c6f45c605691f594569e02f6f5fee0073f84fa30e4ed008129", size = 9557, upload-time = "2026-01-17T21:20:19.769Z" },
+
+[package.metadata]
+requires-dist = [
+    { name = "opendma-api", specifier = ">=0.9.0.dev3" },
+    { name = "pydantic", specifier = ">=2.6,<3.0.0" },
+    { name = "python-dateutil", specifier = ">=2.8.2" },
+    { name = "requests", specifier = ">=2,<3" },
 ]
 
 [[package]]
@@ -2230,10 +2230,10 @@ resolution-markers = [
     "python_full_version >= '3.15' and sys_platform == 'emscripten'",
     "python_full_version >= '3.15' and sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32'",
     "python_full_version == '3.14.*' and sys_platform == 'darwin'",
-    "python_full_version >= '3.12' and python_full_version < '3.14' and sys_platform == 'darwin'",
     "python_full_version == '3.14.*' and sys_platform == 'win32'",
     "python_full_version == '3.14.*' and sys_platform == 'emscripten'",
     "python_full_version == '3.14.*' and sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32'",
+    "python_full_version >= '3.12' and python_full_version < '3.14' and sys_platform == 'darwin'",
     "python_full_version >= '3.12' and python_full_version < '3.14' and sys_platform == 'win32'",
     "python_full_version >= '3.12' and python_full_version < '3.14' and sys_platform == 'emscripten'",
     "python_full_version >= '3.12' and python_full_version < '3.14' and sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32'",
@@ -3210,10 +3210,10 @@ resolution-markers = [
     "python_full_version >= '3.15' and sys_platform == 'emscripten'",
     "python_full_version >= '3.15' and sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32'",
     "python_full_version == '3.14.*' and sys_platform == 'darwin'",
-    "python_full_version >= '3.12' and python_full_version < '3.14' and sys_platform == 'darwin'",
     "python_full_version == '3.14.*' and sys_platform == 'win32'",
     "python_full_version == '3.14.*' and sys_platform == 'emscripten'",
     "python_full_version == '3.14.*' and sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32'",
+    "python_full_version >= '3.12' and python_full_version < '3.14' and sys_platform == 'darwin'",
     "python_full_version >= '3.12' and python_full_version < '3.14' and sys_platform == 'win32'",
     "python_full_version >= '3.12' and python_full_version < '3.14' and sys_platform == 'emscripten'",
     "python_full_version >= '3.12' and python_full_version < '3.14' and sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32'",
@@ -3561,10 +3561,10 @@ resolution-markers = [
     "python_full_version >= '3.15' and sys_platform == 'emscripten'",
     "python_full_version >= '3.15' and sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32'",
     "python_full_version == '3.14.*' and sys_platform == 'darwin'",
-    "python_full_version >= '3.12' and python_full_version < '3.14' and sys_platform == 'darwin'",
     "python_full_version == '3.14.*' and sys_platform == 'win32'",
     "python_full_version == '3.14.*' and sys_platform == 'emscripten'",
     "python_full_version == '3.14.*' and sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32'",
+    "python_full_version >= '3.12' and python_full_version < '3.14' and sys_platform == 'darwin'",
     "python_full_version >= '3.12' and python_full_version < '3.14' and sys_platform == 'win32'",
     "python_full_version >= '3.12' and python_full_version < '3.14' and sys_platform == 'emscripten'",
     "python_full_version >= '3.12' and python_full_version < '3.14' and sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32'",
