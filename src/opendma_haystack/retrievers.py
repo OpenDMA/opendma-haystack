@@ -15,6 +15,7 @@ from opendma.remote import connect
 from opendma_haystack._common import (
     MetadataFn,
     check_oauth_serialization,
+    correlated_session,
     extract_metadata,
     handle_error,
     serialize_component_settings,
@@ -64,6 +65,7 @@ class OpenDMARetriever:
         *,
         access_token: str | None = None,
         token_provider: Callable[[bool], str] | None = None,
+        correlation_id: str | None = None,
     ) -> None:
         """Initialize the OpenDMA retriever.
 
@@ -80,6 +82,7 @@ class OpenDMARetriever:
         self.password = password
         self.access_token = access_token
         self.token_provider = token_provider
+        self.correlation_id = correlation_id
         self.repository_id = repository_id
         self.query_language = query_language
         self.top_k = top_k
@@ -134,19 +137,19 @@ class OpenDMARetriever:
         )
 
     @component.output_types(documents=list[Document])
-    def run(self, query: str) -> dict[str, list[Document]]:
+    def run(self, query: str, *, correlation_id: str | None = None) -> dict[str, list[Document]]:
         """Search OpenDMA and return metadata-only Haystack Documents."""
         prepared_query, query_language = self._prepare_query(query)
-        session = connect(
+        documents: list[Document] = []
+        with correlated_session(
+            connect,
+            correlation_id if correlation_id is not None else self.correlation_id,
             endpoint=self.endpoint,
             username=self.username,
             password=self.password,
             access_token=self.access_token,
             token_provider=self.token_provider,
-        )
-        documents: list[Document] = []
-
-        try:
+        ) as session:
             search_result = session.search(
                 OdmaId(self.repository_id),
                 OdmaQName.from_string(query_language),
@@ -169,9 +172,6 @@ class OpenDMARetriever:
 
                 if self.top_k is not None and len(documents) >= self.top_k:
                     break
-        finally:
-            session.close()
-
         return {"documents": documents}
 
 
@@ -196,6 +196,7 @@ class AlfrescoRetriever(OpenDMARetriever):
         *,
         access_token: str | None = None,
         token_provider: Callable[[bool], str] | None = None,
+        correlation_id: str | None = None,
     ) -> None:
         """Initialize the Alfresco retriever."""
         if sites is not None:
@@ -207,6 +208,7 @@ class AlfrescoRetriever(OpenDMARetriever):
             password=password,
             access_token=access_token,
             token_provider=token_provider,
+            correlation_id=correlation_id,
             repository_id=repository_id,
             query_language=query_language,
             top_k=top_k,
@@ -258,6 +260,7 @@ class FileNetP8Retriever(OpenDMARetriever):
         *,
         access_token: str | None = None,
         token_provider: Callable[[bool], str] | None = None,
+        correlation_id: str | None = None,
     ) -> None:
         """Initialize the FileNet P8 retriever."""
         super().__init__(
@@ -266,6 +269,7 @@ class FileNetP8Retriever(OpenDMARetriever):
             password=password,
             access_token=access_token,
             token_provider=token_provider,
+            correlation_id=correlation_id,
             repository_id=repository_id,
             query_language=query_language,
             top_k=top_k,
@@ -324,6 +328,7 @@ class DocumentumRetriever(OpenDMARetriever):
         *,
         access_token: str | None = None,
         token_provider: Callable[[bool], str] | None = None,
+        correlation_id: str | None = None,
     ) -> None:
         """Initialize the Documentum retriever."""
         super().__init__(
@@ -332,6 +337,7 @@ class DocumentumRetriever(OpenDMARetriever):
             password=password,
             access_token=access_token,
             token_provider=token_provider,
+            correlation_id=correlation_id,
             repository_id=repository_id,
             query_language=query_language,
             top_k=top_k,
@@ -375,6 +381,7 @@ class OnBaseRetriever(OpenDMARetriever):
         *,
         access_token: str | None = None,
         token_provider: Callable[[bool], str] | None = None,
+        correlation_id: str | None = None,
     ) -> None:
         """Initialize the OnBase retriever."""
         super().__init__(
@@ -383,6 +390,7 @@ class OnBaseRetriever(OpenDMARetriever):
             password=password,
             access_token=access_token,
             token_provider=token_provider,
+            correlation_id=correlation_id,
             repository_id=repository_id,
             query_language=query_language,
             top_k=top_k,

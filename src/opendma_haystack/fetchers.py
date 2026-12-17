@@ -20,6 +20,7 @@ from opendma.remote import connect
 from opendma_haystack._common import (
     MetadataFn,
     check_oauth_serialization,
+    correlated_session,
     extract_metadata,
     handle_error,
     normalize_mime_type,
@@ -78,6 +79,7 @@ class OpenDMAFetcher:
         *,
         access_token: str | None = None,
         token_provider: Callable[[bool], str] | None = None,
+        correlation_id: str | None = None,
     ) -> None:
         """Initialize the OpenDMA fetcher.
 
@@ -89,6 +91,7 @@ class OpenDMAFetcher:
         self.password = password
         self.access_token = access_token
         self.token_provider = token_provider
+        self.correlation_id = correlation_id
         self.repository_id = repository_id
         self.include_no_content = include_no_content
         self.raise_on_error = raise_on_error
@@ -186,6 +189,8 @@ class OpenDMAFetcher:
         repository_id: str | None = None,
         folder_ids: list[str] | None = None,
         recurse_folders: bool = False,
+        *,
+        correlation_id: str | None = None,
     ) -> dict[str, list[ByteStream]]:
         """Fetch full content for document targets or documents in folders."""
         effective_repository_id = repository_id or self.repository_id
@@ -198,16 +203,16 @@ class OpenDMAFetcher:
         if folder_ids and (effective_repository_id is None or not effective_repository_id.strip()):
             raise ValueError("repository_id is required when folder_ids are provided")
 
-        session = connect(
+        streams: list[ByteStream] = []
+        with correlated_session(
+            connect,
+            correlation_id if correlation_id is not None else self.correlation_id,
             endpoint=self.endpoint,
             username=self.username,
             password=self.password,
             access_token=self.access_token,
             token_provider=self.token_provider,
-        )
-        streams: list[ByteStream] = []
-
-        try:
+        ) as session:
             for raw_target in targets or []:
                 try:
                     target_repository_id, target_document_id = _resolve_target(
@@ -244,9 +249,6 @@ class OpenDMAFetcher:
                         self.warn_on_error,
                     )
                     continue
-        finally:
-            session.close()
-
         return {"streams": streams}
 
 
@@ -267,6 +269,7 @@ class AlfrescoFetcher(OpenDMAFetcher):
         *,
         access_token: str | None = None,
         token_provider: Callable[[bool], str] | None = None,
+        correlation_id: str | None = None,
     ) -> None:
         """Initialize the Alfresco fetcher."""
         self._validate_sites(sites)
@@ -276,6 +279,7 @@ class AlfrescoFetcher(OpenDMAFetcher):
             password=password,
             access_token=access_token,
             token_provider=token_provider,
+            correlation_id=correlation_id,
             repository_id=repository_id,
             include_no_content=include_no_content,
             raise_on_error=raise_on_error,
@@ -330,6 +334,8 @@ class AlfrescoFetcher(OpenDMAFetcher):
         folder_ids: list[str] | None = None,
         recurse_folders: bool = False,
         sites: list[str] | None = None,
+        *,
+        correlation_id: str | None = None,
     ) -> dict[str, list[ByteStream]]:
         """Fetch full content for document targets, folders, or Alfresco sites."""
         effective_repository_id = repository_id or self.repository_id
@@ -353,16 +359,16 @@ class AlfrescoFetcher(OpenDMAFetcher):
         if effective_repository_id is None:
             effective_repository_id = ""
 
-        session = connect(
+        streams: list[ByteStream] = []
+        with correlated_session(
+            connect,
+            correlation_id if correlation_id is not None else self.correlation_id,
             endpoint=self.endpoint,
             username=self.username,
             password=self.password,
             access_token=self.access_token,
             token_provider=self.token_provider,
-        )
-        streams: list[ByteStream] = []
-
-        try:
+        ) as session:
             for raw_target in targets or []:
                 try:
                     target_repository_id, target_document_id = _resolve_target(
@@ -412,7 +418,4 @@ class AlfrescoFetcher(OpenDMAFetcher):
                         self.raise_on_error,
                         self.warn_on_error,
                     )
-        finally:
-            session.close()
-
         return {"streams": streams}

@@ -3,13 +3,15 @@
 from __future__ import annotations
 
 import warnings
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import closing, contextmanager, nullcontext
 from inspect import Parameter, signature
 from typing import Any, cast
 
 from haystack.core.errors import SerializationError
 from haystack.core.serialization import default_to_dict
 from opendma.api import OdmaDataContentElement, OdmaDocument
+from opendma.remote import audit_correlation_id
 
 MetadataFn = Callable[[OdmaDocument], dict[str, Any]]
 
@@ -23,6 +25,16 @@ SCALAR_PROPERTY_TYPES = {
     "BOOLEAN",
     "DATETIME",
 }
+
+
+@contextmanager
+def correlated_session(
+    connect: Callable[..., Any], correlation_id: str | None, **options: Any
+) -> Iterator[Any]:
+    """Keep the request's audit ID active for the whole remote session."""
+    scope = nullcontext() if correlation_id is None else audit_correlation_id(correlation_id)
+    with scope, closing(connect(**options)) as session:
+        yield session
 
 
 def check_oauth_serialization(

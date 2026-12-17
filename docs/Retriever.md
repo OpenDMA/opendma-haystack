@@ -150,6 +150,25 @@ retriever makes the search request and the fetcher makes the content requests.
 Construct OAuth-configured components in Python at runtime. Haystack pipeline
 serialization raises an error when OAuth is configured.
 
+## Audit Correlation ID
+
+All OpenDMA retrievers accept a constructor default `correlation_id`.
+Pass `correlation_id` to `run()` to override it for one search. When both
+values are absent, the component uses an active
+`opendma.remote.audit_correlation_id()` scope.
+
+For a pipeline where the retriever feeds an OpenDMA fetcher, a flat pipeline
+input sends one ID to both components. They use it for their own OpenDMA
+requests, including discovery, search, and download.
+
+```python
+result = pipeline.run({"query": "contract", "correlation_id": "chat/turn-42"})
+```
+
+The document results continue to carry repository and document IDs. The audit
+ID travels as a pipeline input so the same locator can be fetched under a
+different ID in a later operation.
+
 ## Options
 
 Required constructor arguments:

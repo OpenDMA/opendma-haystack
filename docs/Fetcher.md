@@ -99,6 +99,21 @@ when opening a session. Construct OAuth-configured components in Python at
 runtime. Haystack pipeline serialization raises an error for these components
 to keep tokens and provider objects out of saved configurations.
 
+## Audit Correlation ID
+
+`OpenDMAFetcher` and `AlfrescoFetcher` accept a constructor default
+`correlation_id`. Pass `correlation_id` to `run()` to override it for one
+fetch. The ID covers discovery, lookups, and downloads. If neither value is
+provided, an active `opendma.remote.audit_correlation_id()` scope supplies the
+ID. The remote client sends it in `X-Correlation-ID`.
+
+```python
+streams = fetcher.run(targets=["doc-1"], correlation_id="chat/turn-42")["streams"]
+```
+
+For a search-and-fetch pipeline, pass the same ID to both components. See
+[retriever correlation IDs](Retriever.md#audit-correlation-id).
+
 ## Fetching Targets
 
 Fetch specific OpenDMA document IDs by passing `targets` to `run()`:

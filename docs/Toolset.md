@@ -104,6 +104,44 @@ Create a separate toolset for each user. Token renewal should retain the same
 user identity because the toolset can return cached document text without
 another repository request.
 
+## Audit Correlation ID
+
+The toolset reads audit settings from the Haystack agent's state. Declare the
+keys your application uses in `state_schema` and pass their values when running
+the agent. An application-owned `thread_id` can group multiple turns.
+
+```python
+from haystack.components.agents import Agent
+
+agent = Agent(
+    chat_generator=chat_generator,
+    tools=toolset,
+    state_schema={
+        "thread_id": {"type": str},
+        "opendma_correlation_id": {"type": str | None},
+        "suppress_opendma_correlation_id": {"type": bool},
+    },
+)
+result = agent.run(
+    messages=messages,
+    thread_id="chat-42",
+    opendma_correlation_id="chat-42/turn-7",
+)
+```
+
+The tools use the explicit state ID, the toolset's constructor
+`correlation_id`, an active `opendma.remote.audit_correlation_id()` scope,
+or the state's `thread_id`, in that order. With none of these, the header is
+absent. Audit settings are injected from state and stay out of the model's
+tool schema.
+
+- Set `OpenDMAToolset(..., correlation_id=None)` to disable the header for all
+  tools created by that toolset.
+- Pass `opendma_correlation_id=None` or
+  `suppress_opendma_correlation_id=True` to disable it for one agent run.
+
+The same options apply to all ECM-specific toolsets.
+
 ## Tools
 
 Call `get_tools()` to get the list of Haystack tools:

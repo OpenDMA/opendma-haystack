@@ -8,13 +8,17 @@ import json
 import re
 from collections import OrderedDict
 from collections.abc import Callable, Iterable, Iterator
+from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass
 from datetime import date, datetime
+from enum import Enum
 from html import escape as escape_xml_text
 from time import monotonic
 from typing import Any, cast
 
+import opendma.remote
 from haystack import Document
+from haystack.components.agents.state import State
 from haystack.dataclasses import ByteStream
 from haystack.tools import Tool, Toolset
 from opendma.api import OdmaFolder, OdmaId, OdmaObject, OdmaQName, OdmaType
@@ -27,6 +31,33 @@ from opendma_haystack.fetchers import OpenDMAFetcher
 ScalarValue = str | int | float | bool | None
 MetadataValue = ScalarValue | list[ScalarValue]
 TextExtractor = Callable[[list[ByteStream]], list[Document]]
+
+
+class _CorrelationDefault(Enum):
+    INHERIT = "inherit"
+
+
+_INHERIT = _CorrelationDefault.INHERIT
+
+
+@contextmanager
+def _tool_audit_scope(
+    default: str | None | _CorrelationDefault,
+    invocation: str | None | _CorrelationDefault,
+    thread_id: str | None,
+) -> Iterator[None]:
+    if default is None:
+        scope = opendma.remote.audit_correlation_id(None)
+    elif not isinstance(invocation, _CorrelationDefault):
+        scope = opendma.remote.audit_correlation_id(invocation)
+    elif isinstance(default, str):
+        scope = opendma.remote.audit_correlation_id(default)
+    elif thread_id is not None and not opendma.remote.has_audit_correlation_scope():
+        scope = opendma.remote.audit_correlation_id(thread_id)
+    else:
+        scope = nullcontext()
+    with scope:
+        yield
 
 
 class PropertyDescription(BaseModel):
@@ -142,6 +173,7 @@ class OpenDMAToolset(Toolset):
         *,
         access_token: str | None = None,
         token_provider: Callable[[bool], str] | None = None,
+        correlation_id: str | None | _CorrelationDefault = _INHERIT,
     ) -> None:
         if not repository_id:
             raise ValueError("repository_id is required")
@@ -165,6 +197,7 @@ class OpenDMAToolset(Toolset):
         self.password = password
         self.access_token = access_token
         self.token_provider = token_provider
+        self.correlation_id = correlation_id
         self.repository_id = repository_id
         self.text_extractor = text_extractor
         self.child_page_size = child_page_size
@@ -183,6 +216,22 @@ class OpenDMAToolset(Toolset):
         check_oauth_serialization(self.access_token, self.token_provider)
         return cast(dict[str, Any], super().to_dict())
 
+    def _audited_tool(self, fn: Callable[..., Any]) -> Callable[..., Any]:
+        def call(*args: Any, state: State | None = None, **kwargs: Any) -> Any:
+            runtime = state.data if state is not None else {}
+            invocation = runtime.get("opendma_correlation_id", _INHERIT)
+            if runtime.get("suppress_opendma_correlation_id") is True:
+                invocation = None
+            thread_id = runtime.get("thread_id")
+            with _tool_audit_scope(
+                self.correlation_id, invocation, thread_id if isinstance(thread_id, str) else None
+            ):
+                return fn(*args, **kwargs)
+
+        # Haystack reads the signature without resolving forward references.
+        call.__annotations__["state"] = State | None
+        return call
+
     def get_tools(self) -> list[Tool]:
         """Return the tools exposed by this toolset."""
         return [
@@ -199,7 +248,7 @@ class OpenDMAToolset(Toolset):
                     },
                     "required": ["object_id"],
                 },
-                function=self.get_metadata,
+                function=self._audited_tool(self.get_metadata),
             ),
             Tool(
                 name="opendma_list_children",
@@ -243,7 +292,7 @@ class OpenDMAToolset(Toolset):
                     },
                     "required": ["object_id"],
                 },
-                function=self.list_children,
+                function=self._audited_tool(self.list_children),
             ),
             Tool(
                 name="opendma_read_text",
@@ -266,7 +315,7 @@ class OpenDMAToolset(Toolset):
                     },
                     "required": ["object_id"],
                 },
-                function=self.read_text,
+                function=self._audited_tool(self.read_text),
             ),
             Tool(
                 name="opendma_describe_class",
@@ -281,7 +330,7 @@ class OpenDMAToolset(Toolset):
                     },
                     "required": ["type_or_aspect_name"],
                 },
-                function=self.describe_class,
+                function=self._audited_tool(self.describe_class),
             ),
         ]
 
@@ -830,6 +879,7 @@ class _SearchToolset(OpenDMAToolset):
         *,
         access_token: str | None = None,
         token_provider: Callable[[bool], str] | None = None,
+        correlation_id: str | None | _CorrelationDefault = _INHERIT,
     ) -> None:
         self.search_result_limit = search_result_limit
         if self.search_result_limit <= 0:
@@ -840,6 +890,7 @@ class _SearchToolset(OpenDMAToolset):
             password=password,
             access_token=access_token,
             token_provider=token_provider,
+            correlation_id=correlation_id,
             repository_id=repository_id,
             text_extractor=text_extractor,
             child_page_size=child_page_size,
@@ -859,7 +910,7 @@ class _SearchToolset(OpenDMAToolset):
                 name="opendma_search",
                 description=self._search_tool_description(),
                 parameters=self._search_tool_parameters(),
-                function=self.search,
+                function=self._audited_tool(self.search),
             ),
         ]
 
@@ -1002,6 +1053,7 @@ class AlfrescoToolset(_SearchToolset):
         *,
         access_token: str | None = None,
         token_provider: Callable[[bool], str] | None = None,
+        correlation_id: str | None | _CorrelationDefault = _INHERIT,
     ) -> None:
         if site_page_size <= 0:
             raise ValueError("site_page_size must be greater than 0")
@@ -1012,6 +1064,7 @@ class AlfrescoToolset(_SearchToolset):
             password=password,
             access_token=access_token,
             token_provider=token_provider,
+            correlation_id=correlation_id,
             repository_id=repository_id,
             text_extractor=text_extractor,
             child_page_size=child_page_size,
@@ -1045,7 +1098,7 @@ class AlfrescoToolset(_SearchToolset):
                         },
                     },
                 },
-                function=self.list_sites,
+                function=self._audited_tool(self.list_sites),
             ),
         ]
 
@@ -1177,6 +1230,7 @@ class FileNetP8Toolset(_SearchToolset):
         *,
         access_token: str | None = None,
         token_provider: Callable[[bool], str] | None = None,
+        correlation_id: str | None | _CorrelationDefault = _INHERIT,
     ) -> None:
         super().__init__(
             endpoint=endpoint,
@@ -1184,6 +1238,7 @@ class FileNetP8Toolset(_SearchToolset):
             password=password,
             access_token=access_token,
             token_provider=token_provider,
+            correlation_id=correlation_id,
             repository_id=repository_id,
             text_extractor=text_extractor,
             child_page_size=child_page_size,
@@ -1277,6 +1332,7 @@ class DocumentumToolset(_SearchToolset):
         *,
         access_token: str | None = None,
         token_provider: Callable[[bool], str] | None = None,
+        correlation_id: str | None | _CorrelationDefault = _INHERIT,
     ) -> None:
         super().__init__(
             endpoint=endpoint,
@@ -1284,6 +1340,7 @@ class DocumentumToolset(_SearchToolset):
             password=password,
             access_token=access_token,
             token_provider=token_provider,
+            correlation_id=correlation_id,
             repository_id=repository_id,
             text_extractor=text_extractor,
             child_page_size=child_page_size,
@@ -1369,6 +1426,7 @@ class OnBaseToolset(_SearchToolset):
         *,
         access_token: str | None = None,
         token_provider: Callable[[bool], str] | None = None,
+        correlation_id: str | None | _CorrelationDefault = _INHERIT,
     ) -> None:
         super().__init__(
             endpoint=endpoint,
@@ -1376,6 +1434,7 @@ class OnBaseToolset(_SearchToolset):
             password=password,
             access_token=access_token,
             token_provider=token_provider,
+            correlation_id=correlation_id,
             repository_id=repository_id,
             text_extractor=text_extractor,
             child_page_size=child_page_size,
