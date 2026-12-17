@@ -498,10 +498,9 @@ class OpenDMAToolset(Toolset):
             assert type_or_aspect_name is not None
             session = self._create_session()
             try:
-                repository = session.get_repository(self._repository_id())
-                odma_class = self._find_class(repository, type_or_aspect_name)
-                if odma_class is None:
-                    raise ValueError(f"OpenDMA type or aspect not found: {type_or_aspect_name}")
+                odma_class = session.get_type(
+                    self._repository_id(), OdmaQName.from_string(type_or_aspect_name)
+                )
 
                 declared = list(odma_class.get_declared_properties())
                 declared_names = {str(prop.get_qname()) for prop in declared}
@@ -817,29 +816,6 @@ class OpenDMAToolset(Toolset):
             queryable=None,
             possible_values=choices or None,
         )
-
-    def _find_class(self, repository: Any, qname: str) -> Any | None:
-        roots = [repository.get_root_class(), *list(repository.get_root_aspects())]
-        for root in roots:
-            found = self._find_class_in_tree(root, qname)
-            if found is not None:
-                return found
-        return None
-
-    def _find_class_in_tree(self, odma_class: Any, qname: str) -> Any | None:
-        if str(odma_class.get_qname()) == qname:
-            return odma_class
-        for aspect in odma_class.get_aspects():
-            if str(aspect.get_qname()) == qname:
-                return aspect
-        for included_aspect in odma_class.get_included_aspects():
-            if str(included_aspect.get_qname()) == qname:
-                return included_aspect
-        for sub_class in odma_class.get_sub_classes():
-            found = self._find_class_in_tree(sub_class, qname)
-            if found is not None:
-                return found
-        return None
 
     def _encode_offset_token(self, offset: int) -> str:
         payload = json.dumps({"offset": offset}, separators=(",", ":")).encode("utf-8")
