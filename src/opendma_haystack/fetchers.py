@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any
 
 from haystack import Document, component
@@ -18,9 +19,11 @@ from opendma.remote import connect
 
 from opendma_haystack._common import (
     MetadataFn,
+    check_oauth_serialization,
     extract_metadata,
     handle_error,
     normalize_mime_type,
+    serialize_component_settings,
     validate_alfresco_site_name,
 )
 
@@ -72,16 +75,30 @@ class OpenDMAFetcher:
         raise_on_error: bool = True,
         warn_on_error: bool = True,
         metadata_fn: MetadataFn | None = None,
+        *,
+        access_token: str | None = None,
+        token_provider: Callable[[bool], str] | None = None,
     ) -> None:
-        """Initialize the OpenDMA fetcher."""
+        """Initialize the OpenDMA fetcher.
+
+        For OAuth, omit username and password and pass either access_token or
+        a synchronous token_provider that accepts a force-refresh boolean.
+        """
         self.endpoint = endpoint
         self.username = username
         self.password = password
+        self.access_token = access_token
+        self.token_provider = token_provider
         self.repository_id = repository_id
         self.include_no_content = include_no_content
         self.raise_on_error = raise_on_error
         self.warn_on_error = warn_on_error
         self.metadata_fn = metadata_fn
+
+    def to_dict(self) -> dict[str, Any]:
+        """Serialize component settings without exporting OAuth credentials."""
+        check_oauth_serialization(self.access_token, self.token_provider)
+        return serialize_component_settings(self)
 
     def _fetch_target(
         self, session: Any, repository_id: str, document_id: str
@@ -185,6 +202,8 @@ class OpenDMAFetcher:
             endpoint=self.endpoint,
             username=self.username,
             password=self.password,
+            access_token=self.access_token,
+            token_provider=self.token_provider,
         )
         streams: list[ByteStream] = []
 
@@ -245,6 +264,9 @@ class AlfrescoFetcher(OpenDMAFetcher):
         raise_on_error: bool = True,
         warn_on_error: bool = True,
         metadata_fn: MetadataFn | None = None,
+        *,
+        access_token: str | None = None,
+        token_provider: Callable[[bool], str] | None = None,
     ) -> None:
         """Initialize the Alfresco fetcher."""
         self._validate_sites(sites)
@@ -252,6 +274,8 @@ class AlfrescoFetcher(OpenDMAFetcher):
             endpoint=endpoint,
             username=username,
             password=password,
+            access_token=access_token,
+            token_provider=token_provider,
             repository_id=repository_id,
             include_no_content=include_no_content,
             raise_on_error=raise_on_error,
@@ -333,6 +357,8 @@ class AlfrescoFetcher(OpenDMAFetcher):
             endpoint=self.endpoint,
             username=self.username,
             password=self.password,
+            access_token=self.access_token,
+            token_provider=self.token_provider,
         )
         streams: list[ByteStream] = []
 

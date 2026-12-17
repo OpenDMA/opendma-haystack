@@ -120,6 +120,12 @@ result = agent.run(messages=[ChatMessage.from_user(
 print(result.get("last_message").text)
 ```
 
+Fetchers, retrievers, and toolsets accept OAuth 2.0 access tokens and synchronous
+token providers. Omit `username` and `password` and pass either `access_token`
+or `token_provider`. See the authentication examples for
+[fetchers](docs/Fetcher.md#authentication), [retrievers](docs/Retriever.md#authentication),
+and [toolsets](docs/Toolset.md#authentication).
+
 ## Documentation
 
 - [Tutorials](https://github.com/OpenDMA/opendma-haystack/blob/main/docs/tutorials/README.md): guided Haystack application tutorials

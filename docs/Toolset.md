@@ -73,6 +73,37 @@ parameters:
 - `read_text_cache_max_objects`: Cache size in number of documents. Default `32`.
 - `read_text_cache_ttl_seconds`: Duration in seconds after which documents in cache are re-read. Default 6hrs `21600`.
 
+## Authentication
+
+`OpenDMAToolset` and the Alfresco, FileNet P8, Documentum, and OnBase toolsets
+accept an OAuth 2.0 access token or token provider. Omit `username` and
+`password` when using OAuth. Configure credentials on the toolset for both
+repository operations and document content reads. Agents invoke tools without
+passing credentials as tool arguments.
+
+```python
+import os
+
+from opendma_haystack import OpenDMAToolset
+
+toolset = OpenDMAToolset(
+    endpoint="https://ecm.example.com/opendma",
+    repository_id="my-repository",
+    access_token=os.environ["OPENDMA_ACCESS_TOKEN"],
+)
+```
+
+For renewal, replace `access_token` with `token_provider=provide_token`.
+See [fetcher authentication](Fetcher.md#authentication) for the synchronous
+provider signature and renewal behavior. Use a thread-safe token manager if
+tools share one across concurrent calls. Construct OAuth-configured toolsets
+in Python at runtime. Haystack serialization raises an error when OAuth is
+configured.
+
+Create a separate toolset for each user. Token renewal should retain the same
+user identity because the toolset can return cached document text without
+another repository request.
+
 ## Tools
 
 Call `get_tools()` to get the list of Haystack tools:

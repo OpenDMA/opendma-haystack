@@ -124,6 +124,32 @@ result = pipeline.run({"retriever": {"query": "contract"}})
 documents = result["joiner"]["documents"]
 ```
 
+## Authentication
+
+`OpenDMARetriever` and the Alfresco, FileNet P8, Documentum, and OnBase retrievers
+accept `access_token` or `token_provider`. Omit `username` and `password` when
+using OAuth.
+
+```python
+import os
+
+from opendma_haystack import AlfrescoRetriever
+
+retriever = AlfrescoRetriever(
+    endpoint="https://ecm.example.com/opendma",
+    access_token=os.environ["OPENDMA_ACCESS_TOKEN"],
+)
+documents = retriever.run(query="website design")["documents"]
+```
+
+For renewal, replace `access_token` with `token_provider=provide_token`.
+See [fetcher authentication](Fetcher.md#authentication) for the synchronous
+provider signature and renewal behavior. When connecting a retriever to a
+fetcher in a pipeline, configure authentication on both components. The
+retriever makes the search request and the fetcher makes the content requests.
+Construct OAuth-configured components in Python at runtime. Haystack pipeline
+serialization raises an error when OAuth is configured.
+
 ## Options
 
 Required constructor arguments:
@@ -133,8 +159,9 @@ Required constructor arguments:
 
 Optional arguments:
 
-- `username`: username for authentication, when the OpenDMA endpoint requires it
-- `password`: password for authentication, when the OpenDMA endpoint requires it
+- `username`, `password`: Basic authentication credentials. Omit for OAuth.
+- `access_token`: OAuth 2.0 access token for the OpenDMA service.
+- `token_provider`: Synchronous callable returning an access token.
 - `query_language`: defaults to `None` for platform-specific query construction.
   Set a language to pass the input query through unchanged. The generic
   `OpenDMARetriever` requires an explicit language when retrieving.

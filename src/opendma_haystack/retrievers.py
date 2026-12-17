@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from enum import Enum
 from html import escape as escape_xml_text
 from typing import Any, ClassVar
@@ -13,8 +14,10 @@ from opendma.remote import connect
 
 from opendma_haystack._common import (
     MetadataFn,
+    check_oauth_serialization,
     extract_metadata,
     handle_error,
+    serialize_component_settings,
     validate_alfresco_site_name,
 )
 
@@ -58,8 +61,15 @@ class OpenDMARetriever:
         warn_on_error: bool = True,
         metadata_fn: MetadataFn | None = None,
         match_mode: MatchMode | str = MatchMode.ANY,
+        *,
+        access_token: str | None = None,
+        token_provider: Callable[[bool], str] | None = None,
     ) -> None:
-        """Initialize the OpenDMA retriever."""
+        """Initialize the OpenDMA retriever.
+
+        For OAuth, omit username and password and pass either access_token or
+        a synchronous token_provider that accepts a force-refresh boolean.
+        """
         if not repository_id:
             raise ValueError("repository_id is required")
         if top_k is not None and top_k <= 0:
@@ -68,6 +78,8 @@ class OpenDMARetriever:
         self.endpoint = endpoint
         self.username = username
         self.password = password
+        self.access_token = access_token
+        self.token_provider = token_provider
         self.repository_id = repository_id
         self.query_language = query_language
         self.top_k = top_k
@@ -75,6 +87,11 @@ class OpenDMARetriever:
         self.warn_on_error = warn_on_error
         self.metadata_fn = metadata_fn
         self.match_mode = MatchMode(match_mode)
+
+    def to_dict(self) -> dict[str, Any]:
+        """Serialize component settings without exporting OAuth credentials."""
+        check_oauth_serialization(self.access_token, self.token_provider)
+        return serialize_component_settings(self)
 
     def _build_query(self, query: str) -> str:  # noqa: ARG002
         """Build the OpenDMA query from the retriever input."""
@@ -124,6 +141,8 @@ class OpenDMARetriever:
             endpoint=self.endpoint,
             username=self.username,
             password=self.password,
+            access_token=self.access_token,
+            token_provider=self.token_provider,
         )
         documents: list[Document] = []
 
@@ -174,6 +193,9 @@ class AlfrescoRetriever(OpenDMARetriever):
         warn_on_error: bool = True,
         metadata_fn: MetadataFn | None = None,
         match_mode: MatchMode | str = MatchMode.ANY,
+        *,
+        access_token: str | None = None,
+        token_provider: Callable[[bool], str] | None = None,
     ) -> None:
         """Initialize the Alfresco retriever."""
         if sites is not None:
@@ -183,6 +205,8 @@ class AlfrescoRetriever(OpenDMARetriever):
             endpoint=endpoint,
             username=username,
             password=password,
+            access_token=access_token,
+            token_provider=token_provider,
             repository_id=repository_id,
             query_language=query_language,
             top_k=top_k,
@@ -231,12 +255,17 @@ class FileNetP8Retriever(OpenDMARetriever):
         warn_on_error: bool = True,
         metadata_fn: MetadataFn | None = None,
         match_mode: MatchMode | str = MatchMode.ANY,
+        *,
+        access_token: str | None = None,
+        token_provider: Callable[[bool], str] | None = None,
     ) -> None:
         """Initialize the FileNet P8 retriever."""
         super().__init__(
             endpoint=endpoint,
             username=username,
             password=password,
+            access_token=access_token,
+            token_provider=token_provider,
             repository_id=repository_id,
             query_language=query_language,
             top_k=top_k,
@@ -292,12 +321,17 @@ class DocumentumRetriever(OpenDMARetriever):
         warn_on_error: bool = True,
         metadata_fn: MetadataFn | None = None,
         match_mode: MatchMode | str = MatchMode.ANY,
+        *,
+        access_token: str | None = None,
+        token_provider: Callable[[bool], str] | None = None,
     ) -> None:
         """Initialize the Documentum retriever."""
         super().__init__(
             endpoint=endpoint,
             username=username,
             password=password,
+            access_token=access_token,
+            token_provider=token_provider,
             repository_id=repository_id,
             query_language=query_language,
             top_k=top_k,
@@ -338,12 +372,17 @@ class OnBaseRetriever(OpenDMARetriever):
         warn_on_error: bool = True,
         metadata_fn: MetadataFn | None = None,
         match_mode: MatchMode | str = MatchMode.ANY,
+        *,
+        access_token: str | None = None,
+        token_provider: Callable[[bool], str] | None = None,
     ) -> None:
         """Initialize the OnBase retriever."""
         super().__init__(
             endpoint=endpoint,
             username=username,
             password=password,
+            access_token=access_token,
+            token_provider=token_provider,
             repository_id=repository_id,
             query_language=query_language,
             top_k=top_k,

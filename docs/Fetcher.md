@@ -51,6 +51,54 @@ MIME type. `mime_type` is the native Haystack field used by `ByteStream` and
 file routing components. `content_type` is included as conventional metadata for
 code that expects a content-type-like key.
 
+## Authentication
+
+`OpenDMAFetcher` and `AlfrescoFetcher` support Basic authentication and OAuth 2.0.
+For OAuth, omit `username` and `password` and pass either `access_token` or
+`token_provider`. Your application obtains a token intended for the OpenDMA
+service.
+
+```python
+import os
+
+from opendma_haystack import OpenDMAFetcher
+
+fetcher = OpenDMAFetcher(
+    endpoint="https://ecm.example.com/opendma",
+    repository_id="my-repository",
+    access_token=os.environ["OPENDMA_ACCESS_TOKEN"],
+)
+streams = fetcher.run(targets=["doc-1"])["streams"]
+```
+
+For renewal, pass a synchronous `Callable[[bool], str]` as `token_provider`.
+It receives `False` for normal requests and can return a cached token or renew
+one that is about to expire. On a `401` response with a Bearer challenge, the
+remote client calls it with `True` and retries once if the token changes.
+
+```python
+from opendma_haystack import AlfrescoFetcher
+
+
+def provide_token(force_refresh: bool) -> str:
+    # token_manager is supplied by your application or authentication library.
+    return token_manager.get_access_token(force_refresh=force_refresh)
+
+
+fetcher = AlfrescoFetcher(
+    endpoint="https://ecm.example.com/opendma",
+    sites=["swsdp"],
+    token_provider=provide_token,
+)
+streams = fetcher.run()["streams"]
+```
+
+For a static token, supply a fresh token when it expires. The remote client
+rejects combinations of both OAuth options or of OAuth and Basic credentials
+when opening a session. Construct OAuth-configured components in Python at
+runtime. Haystack pipeline serialization raises an error for these components
+to keep tokens and provider objects out of saved configurations.
+
 ## Fetching Targets
 
 Fetch specific OpenDMA document IDs by passing `targets` to `run()`:

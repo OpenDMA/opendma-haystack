@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from html import escape as escape_xml_text
 from time import monotonic
-from typing import Any
+from typing import Any, cast
 
 from haystack import Document
 from haystack.dataclasses import ByteStream
@@ -21,7 +21,7 @@ from opendma.api import OdmaFolder, OdmaId, OdmaObject, OdmaQName, OdmaType
 from opendma.remote import connect
 from pydantic import BaseModel
 
-from opendma_haystack._common import normalize_mime_type
+from opendma_haystack._common import check_oauth_serialization, normalize_mime_type
 from opendma_haystack.fetchers import OpenDMAFetcher
 
 ScalarValue = str | int | float | bool | None
@@ -119,7 +119,11 @@ class _ReadTextCacheEntry:
 
 
 class OpenDMAToolset(Toolset):
-    """Create read-only Haystack tools for a fixed OpenDMA repository."""
+    """Create read-only Haystack tools for a fixed OpenDMA repository.
+
+    For OAuth, omit username and password and pass either access_token or a
+    synchronous token_provider. Set credentials on the toolset itself.
+    """
 
     def __init__(
         self,
@@ -135,6 +139,9 @@ class OpenDMAToolset(Toolset):
         read_text_cache_ttl_seconds: int | None = 21600,
         read_text_chunk_chars: int = 4000,
         read_text_chunk_overlap: int = 200,
+        *,
+        access_token: str | None = None,
+        token_provider: Callable[[bool], str] | None = None,
     ) -> None:
         if not repository_id:
             raise ValueError("repository_id is required")
@@ -156,6 +163,8 @@ class OpenDMAToolset(Toolset):
         self.endpoint = endpoint
         self.username = username
         self.password = password
+        self.access_token = access_token
+        self.token_provider = token_provider
         self.repository_id = repository_id
         self.text_extractor = text_extractor
         self.child_page_size = child_page_size
@@ -168,6 +177,11 @@ class OpenDMAToolset(Toolset):
         self._read_text_cache: OrderedDict[str, _ReadTextCacheEntry] = OrderedDict()
 
         super().__init__(tools=self.get_tools())
+
+    def to_dict(self) -> dict[str, Any]:
+        """Serialize the toolset without exporting OAuth credentials."""
+        check_oauth_serialization(self.access_token, self.token_provider)
+        return cast(dict[str, Any], super().to_dict())
 
     def get_tools(self) -> list[Tool]:
         """Return the tools exposed by this toolset."""
@@ -470,6 +484,8 @@ class OpenDMAToolset(Toolset):
             endpoint=self.endpoint,
             username=self.username,
             password=self.password,
+            access_token=self.access_token,
+            token_provider=self.token_provider,
         )
 
     def _repository_id(self) -> OdmaId:
@@ -507,6 +523,8 @@ class OpenDMAToolset(Toolset):
             endpoint=self.endpoint,
             username=self.username,
             password=self.password,
+            access_token=self.access_token,
+            token_provider=self.token_provider,
             repository_id=self.repository_id,
             raise_on_error=True,
             warn_on_error=False,
@@ -809,6 +827,9 @@ class _SearchToolset(OpenDMAToolset):
         read_text_cache_ttl_seconds: int | None = 21600,
         read_text_chunk_chars: int = 4000,
         read_text_chunk_overlap: int = 200,
+        *,
+        access_token: str | None = None,
+        token_provider: Callable[[bool], str] | None = None,
     ) -> None:
         self.search_result_limit = search_result_limit
         if self.search_result_limit <= 0:
@@ -817,6 +838,8 @@ class _SearchToolset(OpenDMAToolset):
             endpoint=endpoint,
             username=username,
             password=password,
+            access_token=access_token,
+            token_provider=token_provider,
             repository_id=repository_id,
             text_extractor=text_extractor,
             child_page_size=child_page_size,
@@ -976,6 +999,9 @@ class AlfrescoToolset(_SearchToolset):
         read_text_chunk_chars: int = 4000,
         read_text_chunk_overlap: int = 200,
         site_page_size: int = 50,
+        *,
+        access_token: str | None = None,
+        token_provider: Callable[[bool], str] | None = None,
     ) -> None:
         if site_page_size <= 0:
             raise ValueError("site_page_size must be greater than 0")
@@ -984,6 +1010,8 @@ class AlfrescoToolset(_SearchToolset):
             endpoint=endpoint,
             username=username,
             password=password,
+            access_token=access_token,
+            token_provider=token_provider,
             repository_id=repository_id,
             text_extractor=text_extractor,
             child_page_size=child_page_size,
@@ -1146,11 +1174,16 @@ class FileNetP8Toolset(_SearchToolset):
         read_text_cache_ttl_seconds: int | None = 21600,
         read_text_chunk_chars: int = 4000,
         read_text_chunk_overlap: int = 200,
+        *,
+        access_token: str | None = None,
+        token_provider: Callable[[bool], str] | None = None,
     ) -> None:
         super().__init__(
             endpoint=endpoint,
             username=username,
             password=password,
+            access_token=access_token,
+            token_provider=token_provider,
             repository_id=repository_id,
             text_extractor=text_extractor,
             child_page_size=child_page_size,
@@ -1241,11 +1274,16 @@ class DocumentumToolset(_SearchToolset):
         read_text_cache_ttl_seconds: int | None = 21600,
         read_text_chunk_chars: int = 4000,
         read_text_chunk_overlap: int = 200,
+        *,
+        access_token: str | None = None,
+        token_provider: Callable[[bool], str] | None = None,
     ) -> None:
         super().__init__(
             endpoint=endpoint,
             username=username,
             password=password,
+            access_token=access_token,
+            token_provider=token_provider,
             repository_id=repository_id,
             text_extractor=text_extractor,
             child_page_size=child_page_size,
@@ -1328,11 +1366,16 @@ class OnBaseToolset(_SearchToolset):
         read_text_cache_ttl_seconds: int | None = 21600,
         read_text_chunk_chars: int = 4000,
         read_text_chunk_overlap: int = 200,
+        *,
+        access_token: str | None = None,
+        token_provider: Callable[[bool], str] | None = None,
     ) -> None:
         super().__init__(
             endpoint=endpoint,
             username=username,
             password=password,
+            access_token=access_token,
+            token_provider=token_provider,
             repository_id=repository_id,
             text_extractor=text_extractor,
             child_page_size=child_page_size,

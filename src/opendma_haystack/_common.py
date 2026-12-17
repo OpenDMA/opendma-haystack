@@ -4,8 +4,11 @@ from __future__ import annotations
 
 import warnings
 from collections.abc import Callable
-from typing import Any
+from inspect import Parameter, signature
+from typing import Any, cast
 
+from haystack.core.errors import SerializationError
+from haystack.core.serialization import default_to_dict
 from opendma.api import OdmaDataContentElement, OdmaDocument
 
 MetadataFn = Callable[[OdmaDocument], dict[str, Any]]
@@ -20,6 +23,30 @@ SCALAR_PROPERTY_TYPES = {
     "BOOLEAN",
     "DATETIME",
 }
+
+
+def check_oauth_serialization(
+    access_token: str | None, token_provider: Callable[[bool], str] | None
+) -> None:
+    """Keep bearer tokens and runtime providers out of saved configurations."""
+    if access_token is not None or token_provider is not None:
+        raise SerializationError(
+            "OpenDMA OAuth credentials are runtime settings. "
+            "Construct the component or toolset in Python with its OAuth credentials."
+        )
+
+
+def serialize_component_settings(component: Any) -> dict[str, Any]:
+    """Use Haystack's constructor-based format for components without OAuth."""
+    init_parameters: dict[str, Any] = {}
+    for name, parameter in signature(component.__init__).parameters.items():
+        if parameter.kind in (Parameter.VAR_POSITIONAL, Parameter.VAR_KEYWORD):
+            continue
+        value = getattr(component, name, parameter.default)
+        if value is Parameter.empty:
+            raise SerializationError(f"Cannot determine the value of init parameter {name!r}.")
+        init_parameters[name] = value
+    return cast(dict[str, Any], default_to_dict(component, **init_parameters))
 
 
 def normalize_mime_type(mime_type: str | None) -> str | None:
