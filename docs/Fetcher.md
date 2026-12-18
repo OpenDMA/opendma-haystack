@@ -169,6 +169,28 @@ result = fetcher.run(
 The fetcher does not deduplicate results. If the same document is addressed by
 multiple inputs, it can appear multiple times in the output.
 
+## Fetching by repository path
+
+`OpenDMAFetcher` and `AlfrescoFetcher` accept `document_paths` and
+`folder_paths` as optional `run()` inputs. Use them on their own or alongside
+`targets` and `folder_ids`. The usual `recurse_folders` option applies to both
+kinds of folder input.
+
+```python
+result = fetcher.run(
+    repository_id="sample-repo",
+    document_paths=["/Finance/Quarterly Report.txt"],
+    folder_paths=["/Finance/Policies"],
+    recurse_folders=True,
+)
+```
+
+The repository interprets each path, so pass it as written, including spaces,
+without URL encoding it. Path lookup requires an OpenDMA REST service
+advertising version 0.9 or later and a repository that supports the requested
+path. Each returned `ByteStream` keeps the resolved repository and document IDs
+in its metadata. Lookup failures use the fetcher's usual error handling.
+
 ## Repository Selection
 
 `repository_id` is normally configured on the fetcher:
@@ -194,8 +216,9 @@ result = fetcher.run(
 This is useful when the same component instance is reused in a pipeline where
 the repository is selected at runtime.
 
-The effective repository ID is required whenever raw string targets or
-`folder_ids` are used. For `Document` targets returned by an OpenDMA retriever,
+The effective repository ID is required whenever raw string targets,
+`folder_ids`, `document_paths`, or `folder_paths` are used.
+For `Document` targets returned by an OpenDMA retriever,
 the repository ID can come from `document.meta["repository_id"]`.
 
 ## Missing Content

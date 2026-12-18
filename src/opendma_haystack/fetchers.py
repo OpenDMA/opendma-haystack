@@ -143,6 +143,11 @@ class OpenDMAFetcher:
         if not isinstance(folder, OdmaFolder):
             raise TypeError(f"OpenDMA object {folder_id!r} is not a folder")
 
+        return self._fetch_folder_contents(folder, repository_id, recurse_folders)
+
+    def _fetch_folder_contents(
+        self, folder: OdmaFolder, repository_id: str, recurse_folders: bool
+    ) -> list[ByteStream]:
         streams: list[ByteStream] = []
         folders_to_process = [folder]
         while folders_to_process:
@@ -158,6 +163,46 @@ class OpenDMAFetcher:
             if recurse_folders:
                 folders_to_process.extend(current_folder.get_sub_folders())
 
+        return streams
+
+    def _fetch_paths(
+        self,
+        session: Any,
+        repository_id: str,
+        document_paths: list[str] | None,
+        folder_paths: list[str] | None,
+        recurse_folders: bool,
+    ) -> list[ByteStream]:
+        streams: list[ByteStream] = []
+        repo_id = OdmaId(repository_id)
+        for path in document_paths or []:
+            try:
+                document = session.get_object_by_path(repo_id, path, None)
+                if not isinstance(document, OdmaDocument):
+                    raise TypeError(f"OpenDMA path {path!r} is not a document")
+                stream = self._fetch_document(document, repository_id)
+                if stream is not None:
+                    streams.append(stream)
+            except Exception as exc:
+                handle_error(
+                    f"Failed to fetch OpenDMA document at path {path!r}",
+                    exc,
+                    self.raise_on_error,
+                    self.warn_on_error,
+                )
+        for path in folder_paths or []:
+            try:
+                folder = session.get_object_by_path(repo_id, path, None)
+                if not isinstance(folder, OdmaFolder):
+                    raise TypeError(f"OpenDMA path {path!r} is not a folder")
+                streams.extend(self._fetch_folder_contents(folder, repository_id, recurse_folders))
+            except Exception as exc:
+                handle_error(
+                    f"Failed to fetch OpenDMA folder at path {path!r}",
+                    exc,
+                    self.raise_on_error,
+                    self.warn_on_error,
+                )
         return streams
 
     def _empty_stream_if_requested(
@@ -191,17 +236,24 @@ class OpenDMAFetcher:
         recurse_folders: bool = False,
         *,
         correlation_id: str | None = None,
+        document_paths: list[str] | None = None,
+        folder_paths: list[str] | None = None,
     ) -> dict[str, list[ByteStream]]:
-        """Fetch full content for document targets or documents in folders."""
+        """Fetch document content by ID or path, including documents in folders."""
         effective_repository_id = repository_id or self.repository_id
-        if targets is None and folder_ids is None:
-            raise ValueError("Must provide at least one of targets or folder_ids")
-        if targets == [] and (folder_ids is None or folder_ids == []):
-            return {"streams": []}
-        if folder_ids == [] and (targets is None or targets == []):
+        sources = (targets, folder_ids, document_paths, folder_paths)
+        if all(source is None for source in sources):
+            raise ValueError(
+                "Must provide at least one of targets, folder_ids, document_paths, or folder_paths"
+            )
+        if not any(sources):
             return {"streams": []}
         if folder_ids and (effective_repository_id is None or not effective_repository_id.strip()):
             raise ValueError("repository_id is required when folder_ids are provided")
+        if (document_paths or folder_paths) and (
+            effective_repository_id is None or not effective_repository_id.strip()
+        ):
+            raise ValueError("repository_id is required when paths are provided")
 
         streams: list[ByteStream] = []
         with correlated_session(
@@ -249,6 +301,17 @@ class OpenDMAFetcher:
                         self.warn_on_error,
                     )
                     continue
+            if document_paths or folder_paths:
+                assert effective_repository_id is not None
+                streams.extend(
+                    self._fetch_paths(
+                        session,
+                        effective_repository_id,
+                        document_paths,
+                        folder_paths,
+                        recurse_folders,
+                    )
+                )
         return {"streams": streams}
 
 
@@ -336,19 +399,21 @@ class AlfrescoFetcher(OpenDMAFetcher):
         sites: list[str] | None = None,
         *,
         correlation_id: str | None = None,
+        document_paths: list[str] | None = None,
+        folder_paths: list[str] | None = None,
     ) -> dict[str, list[ByteStream]]:
-        """Fetch full content for document targets, folders, or Alfresco sites."""
+        """Fetch content by ID or path, including Alfresco folders and sites."""
         effective_repository_id = repository_id or self.repository_id
         effective_sites = sites if sites is not None else self.sites
         self._validate_sites(effective_sites)
 
-        if targets is None and folder_ids is None and effective_sites is None:
-            raise ValueError("Must provide at least one of targets, folder_ids, or sites")
-        if (
-            (targets is None or targets == [])
-            and (folder_ids is None or folder_ids == [])
-            and (effective_sites is None or effective_sites == [])
-        ):
+        sources = (targets, folder_ids, document_paths, folder_paths, effective_sites)
+        if all(source is None for source in sources):
+            raise ValueError(
+                "Must provide at least one of targets, folder_ids, document_paths, "
+                "folder_paths, or sites"
+            )
+        if not any(sources):
             return {"streams": []}
         if folder_ids and (effective_repository_id is None or not effective_repository_id.strip()):
             raise ValueError("repository_id is required when folder_ids are provided")
@@ -356,6 +421,10 @@ class AlfrescoFetcher(OpenDMAFetcher):
             effective_repository_id is None or not effective_repository_id.strip()
         ):
             raise ValueError("repository_id is required when sites are provided")
+        if (document_paths or folder_paths) and (
+            effective_repository_id is None or not effective_repository_id.strip()
+        ):
+            raise ValueError("repository_id is required when paths are provided")
         if effective_repository_id is None:
             effective_repository_id = ""
 
@@ -405,6 +474,17 @@ class AlfrescoFetcher(OpenDMAFetcher):
                         self.warn_on_error,
                     )
                     continue
+
+            if document_paths or folder_paths:
+                streams.extend(
+                    self._fetch_paths(
+                        session,
+                        effective_repository_id,
+                        document_paths,
+                        folder_paths,
+                        recurse_folders,
+                    )
+                )
 
             if effective_sites:
                 try:

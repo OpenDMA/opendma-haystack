@@ -2,11 +2,94 @@
 
 from __future__ import annotations
 
+from io import BytesIO
+from unittest.mock import Mock, call
+
 import pytest
-from haystack import Document
+from haystack import Document, Pipeline
+from opendma.api import OdmaDataContentElement, OdmaDocument, OdmaFolder, OdmaId, OdmaQName
 
 from opendma_haystack import AlfrescoFetcher, OpenDMAFetcher
 from opendma_haystack.fetchers import _resolve_target
+
+
+@pytest.mark.parametrize(
+    ("fetcher_class", "targets"), [(OpenDMAFetcher, ["by-id"]), (AlfrescoFetcher, None)]
+)
+def test_fetches_document_and_recursive_folder_paths_in_pipeline(
+    monkeypatch: pytest.MonkeyPatch,
+    fetcher_class: type[OpenDMAFetcher],
+    targets: list[str] | None,
+) -> None:
+    document_path = "/Finance/Résumé 100%.txt"
+    folder_path = "/Finance/Policy & Review"
+
+    def make_document(object_id: str) -> Mock:
+        document = Mock(spec=OdmaDocument)
+        document.get_id.return_value = OdmaId(object_id)
+        document.get_odma_class.return_value.get_qname.return_value = OdmaQName.from_string(
+            "opendma:Document"
+        )
+        document.get_odma_class.return_value.get_properties.return_value = []
+        element = Mock(spec=OdmaDataContentElement)
+        element.get_content_type.return_value = "text/plain"
+        element.get_file_name.return_value = f"{object_id}.txt"
+        element.get_content.return_value.get_stream.return_value = BytesIO(object_id.encode())
+        document.get_primary_content_element.return_value = element
+        return document
+
+    subfolder = Mock(spec=OdmaFolder)
+    subfolder.get_containees.return_value = [make_document("nested")]
+    subfolder.get_sub_folders.return_value = []
+    folder = Mock(spec=OdmaFolder)
+    folder.get_containees.return_value = []
+    folder.get_sub_folders.return_value = [subfolder]
+    session = Mock()
+    session.get_object.return_value = make_document("by-id")
+    session.get_object_by_path.side_effect = [make_document("by-path"), folder]
+    monkeypatch.setattr("opendma_haystack.fetchers.connect", lambda **_: session)
+    pipeline = Pipeline()
+    pipeline.add_component(
+        "fetcher", fetcher_class(endpoint="http://localhost/opendma", repository_id="default")
+    )
+
+    result = pipeline.run(
+        {
+            "fetcher": {
+                "repository_id": "repo",
+                "targets": targets,
+                "document_paths": [document_path],
+                "folder_paths": [folder_path],
+                "recurse_folders": True,
+            }
+        }
+    )
+
+    streams = result["fetcher"]["streams"]
+    expected_ids = [*(targets or []), "by-path", "nested"]
+    assert [stream.data for stream in streams] == [value.encode() for value in expected_ids]
+    assert [stream.meta["opendma_id"] for stream in streams] == expected_ids
+    assert all(stream.meta["repository_id"] == "repo" for stream in streams)
+    if targets:
+        session.get_object.assert_called_once_with(OdmaId("repo"), OdmaId("by-id"), None)
+    else:
+        session.get_object.assert_not_called()
+    assert session.get_object_by_path.call_args_list == [
+        call(OdmaId("repo"), document_path, None),
+        call(OdmaId("repo"), folder_path, None),
+    ]
+    session.close.assert_called_once_with()
+
+
+@pytest.mark.parametrize(
+    ("document_paths", "folder_paths"), [(["/Finance/Report.txt"], None), (None, ["/Finance"])]
+)
+def test_path_requires_repository_id(
+    document_paths: list[str] | None, folder_paths: list[str] | None
+) -> None:
+    fetcher = OpenDMAFetcher(endpoint="http://localhost/opendma")
+    with pytest.raises(ValueError, match="repository_id is required when paths"):
+        fetcher.run(document_paths=document_paths, folder_paths=folder_paths)
 
 
 def test_init_stores_options() -> None:
